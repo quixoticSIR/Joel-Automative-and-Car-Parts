@@ -1,0 +1,42 @@
+import { when, zar } from './api'
+import type { Invoice } from './types'
+import { Button } from './ui'
+
+export function Receipt({ invoice, method, onClose, closeLabel }: {
+  invoice: Invoice
+  method?: string
+  onClose: () => void
+  closeLabel: string
+}) {
+  const paymentMethod = invoice.paymentMethods?.join(' + ') || method
+  return (
+    <section className="receipt card" aria-label="Sale receipt">
+      <header>
+        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Joel Automative and Car Parts" width="1536" height="1024" />
+        <h1>Sale receipt</h1>
+        <p>{invoice.invoiceNumber} · {when(invoice.invoiceDate)}</p>
+      </header>
+      <p>Sale {invoice.saleNumber}<br />Customer: {invoice.customerName || 'Walk-in'}</p>
+      <table>
+        <thead><tr><th>Part</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+        <tbody>{invoice.items.map(item => (
+          <tr key={item.id}>
+            <td>{item.partName}{item.discount > 0 && <small>Line discount {zar(item.discount)}</small>}</td>
+            <td>{item.quantity}</td><td>{zar(item.unitPrice)}</td><td>{zar(item.totalPrice)}</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      <dl>
+        <dt>Subtotal</dt><dd>{zar(invoice.subTotal)}</dd>
+        <dt>Sale discount</dt><dd>{zar(invoice.discount)}</dd>
+        <dt>VAT (15%)</dt><dd>{zar(invoice.taxAmount)}</dd>
+        <dt>Total</dt><dd><strong>{zar(invoice.totalAmount)}</strong></dd>
+        <dt>Paid{paymentMethod && ' by ' + paymentMethod}</dt><dd>{zar(invoice.amountPaid)}</dd>
+      </dl>
+      <div className="page-actions">
+        <Button onClick={() => window.print()}>Print receipt</Button>
+        <Button variant="ghost" onClick={onClose}>{closeLabel}</Button>
+      </div>
+    </section>
+  )
+}
