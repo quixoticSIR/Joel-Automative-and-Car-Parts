@@ -5,7 +5,9 @@ import { Button } from '../ui'
 const links = [
   ['/', 'Dashboard'],
   ['/pos', 'POS'],
+  ['/quotes', 'Quotations'],
   ['/parts', 'Parts'],
+  ['/cars', 'Cars for sale'],
   ['/vehicles', 'Vehicles'],
   ['/customers', 'Customers'],
   ['/sales', 'Sales'],

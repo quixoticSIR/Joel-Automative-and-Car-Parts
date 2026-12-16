@@ -13,6 +13,7 @@ export type Customer = {
   lastName: string
   phone: string
   email: string | null
+  address: string | null
   createdAt: string
 }
 
@@ -30,6 +31,26 @@ export type Vehicle = {
   status: string
   createdAt: string
   partCount: number
+}
+
+export type CarInventory = {
+  id: number
+  make: string
+  model: string
+  year: number
+  vin: string
+  registrationNumber: string
+  engineNumber: string
+  engineType: string
+  transmission: string
+  colour: string
+  condition: string
+  description: string | null
+  costPrice: number
+  sellingPrice: number
+  status: string
+  createdAt: string
+  updatedAt: string
 }
 
 export type Category = {
@@ -95,6 +116,18 @@ export type SaleItem = {
   totalPrice: number
 }
 
+export type CarSaleItem = {
+  id: number
+  carInventoryId: number
+  make: string
+  model: string
+  year: number
+  vin: string
+  unitPrice: number
+  discount: number
+  totalPrice: number
+}
+
 export type Sale = {
   id: number
   saleNumber: string
@@ -108,6 +141,7 @@ export type Sale = {
   paymentMethod: string
   status: string
   items: SaleItem[]
+  cars: CarSaleItem[]
   invoiceNumber: string | null
   invoiceId: number | null
 }
@@ -119,6 +153,7 @@ export type Invoice = {
   saleNumber: string
   customerId: number | null
   customerName: string | null
+  customerAddress: string | null
   invoiceDate: string
   dueDate: string | null
   subTotal: number
@@ -129,6 +164,36 @@ export type Invoice = {
   paymentMethods: string[]
   amountPaid: number
   items: SaleItem[]
+  cars: CarSaleItem[]
+}
+
+export type QuoteItem = {
+  id: number
+  itemType: string
+  partId: number | null
+  carInventoryId: number | null
+  description: string
+  details: string | null
+  quantity: number
+  unitPrice: number
+  discount: number
+  totalPrice: number
+}
+
+export type Quote = {
+  id: number
+  quoteNumber: string
+  customerId: number
+  customerName: string
+  customerAddress: string | null
+  createdAt: string
+  subTotal: number
+  discount: number
+  taxAmount: number
+  totalAmount: number
+  status: string
+  convertedSaleId: number | null
+  items: QuoteItem[]
 }
 
 export type Payment = {
@@ -165,6 +230,9 @@ export type Dashboard = {
     reservedParts: number
     damagedParts: number
     lowStockParts: number
+    totalCars: number
+    availableCars: number
+    soldCars: number
   }
   sales: {
     todaySales: number

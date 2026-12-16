@@ -46,7 +46,10 @@ export function InvoicesPage() {
               <thead><tr><th>Part</th><th>Qty</th><th>Total</th></tr></thead>
               <tbody>
                 {inv.items.map((i) => (
-                  <tr key={i.id}><td>{i.partName}</td><td>{i.quantity}</td><td>{zar(i.totalPrice)}</td></tr>
+                  <tr key={`part-${i.id}`}><td>{i.partName}</td><td>{i.quantity}</td><td>{zar(i.totalPrice)}</td></tr>
+                ))}
+                {inv.cars.map((car) => (
+                  <tr key={`car-${car.id}`}><td>{car.make} {car.model} ({car.year}) · VIN {car.vin}</td><td>1</td><td>{zar(car.totalPrice)}</td></tr>
                 ))}
               </tbody>
             </table>

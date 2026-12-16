@@ -1,11 +1,13 @@
 import type {
   Category,
+  CarInventory,
   Customer,
   Dashboard,
   Invoice,
   Location,
   Part,
   Payment,
+  Quote,
   ReturnRecord,
   Sale,
   StockMovement,
@@ -95,6 +97,13 @@ export const api = {
   updateVehicle: (id: number, body: object) =>
     request<Vehicle>(`/api/vehicles/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
 
+  cars: (search?: string) =>
+    request<CarInventory[]>(`/api/cars${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  createCar: (body: object) =>
+    request<CarInventory>('/api/cars', { method: 'POST', body: JSON.stringify(body) }),
+  updateCar: (id: number, body: object) =>
+    request<CarInventory>(`/api/cars/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+
   categories: () => request<Category[]>('/api/categories'),
   createCategory: (body: object) =>
     request<Category>('/api/categories', { method: 'POST', body: JSON.stringify(body) }),
@@ -130,6 +139,15 @@ export const api = {
   checkout: (id: string, body: object) =>
     request<Invoice>(`/api/sales/checkout/${id}`, { method: 'POST', body: JSON.stringify(body) }),
   cancelSale: (id: number) => request<Sale>(`/api/sales/${id}/cancel`, { method: 'POST' }),
+
+  quotes: (search?: string) =>
+    request<Quote[]>(`/api/quotes${search ? `?search=${encodeURIComponent(search)}` : ''}`),
+  createQuote: (body: object) =>
+    request<Quote>('/api/quotes', { method: 'POST', body: JSON.stringify(body) }),
+  convertQuote: (id: number, body: object) =>
+    request<Invoice>(`/api/quotes/${id}/checkout`, { method: 'POST', body: JSON.stringify(body) }),
+  cancelQuote: (id: number) =>
+    request<Quote>(`/api/quotes/${id}/cancel`, { method: 'POST' }),
 
   invoices: (search?: string) =>
     request<Invoice[]>(`/api/invoices${search ? `?search=${encodeURIComponent(search)}` : ''}`),

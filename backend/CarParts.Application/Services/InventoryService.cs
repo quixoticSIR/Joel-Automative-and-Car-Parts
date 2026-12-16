@@ -8,6 +8,97 @@ namespace CarParts.Application.Services;
 
 public class InventoryService(AppDbContext context)
 {
+    public async Task<List<CarInventoryDto>> GetCarsAsync(string? search = null)
+    {
+        var query = context.CarInventory.AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.ToLower();
+            query = query.Where(c =>
+                c.Make.ToLower().Contains(term) ||
+                c.Model.ToLower().Contains(term) ||
+                c.VIN.ToLower().Contains(term) ||
+                c.RegistrationNumber.ToLower().Contains(term));
+        }
+
+        var cars = await query.OrderByDescending(c => c.CreatedAt).ToListAsync();
+        return cars.Select(MapCar).ToList();
+    }
+
+    public async Task<CarInventoryDto> CreateCarAsync(CreateCarRequest request)
+    {
+        ValidateCar(request.Make, request.Model, request.Year, request.VIN, request.CostPrice, request.SellingPrice, request.Condition);
+        if (await context.CarInventory.AnyAsync(c => c.VIN == request.VIN))
+            throw new InvalidOperationException("A car with this VIN already exists.");
+
+        var car = new CarInventory
+        {
+            Make = request.Make,
+            Model = request.Model,
+            Year = request.Year,
+            VIN = request.VIN,
+            RegistrationNumber = request.RegistrationNumber,
+            EngineNumber = request.EngineNumber,
+            EngineType = request.EngineType,
+            Transmission = request.Transmission,
+            Colour = request.Colour,
+            Condition = request.Condition,
+            Description = request.Description,
+            CostPrice = request.CostPrice,
+            SellingPrice = request.SellingPrice,
+            Status = CarInventoryStatuses.Available
+        };
+        context.CarInventory.Add(car);
+        await context.SaveChangesAsync();
+        return MapCar(car);
+    }
+
+    public async Task<CarInventoryDto?> UpdateCarAsync(int id, UpdateCarRequest request)
+    {
+        var car = await context.CarInventory.FindAsync(id);
+        if (car is null) return null;
+        if (car.Status != CarInventoryStatuses.Available)
+            throw new InvalidOperationException("Only cars that are available for sale can be edited.");
+
+        ValidateCar(request.Make, request.Model, request.Year, request.VIN, request.CostPrice, request.SellingPrice, request.Condition);
+        if (await context.CarInventory.AnyAsync(c => c.Id != id && c.VIN == request.VIN))
+            throw new InvalidOperationException("A car with this VIN already exists.");
+
+        car.Make = request.Make;
+        car.Model = request.Model;
+        car.Year = request.Year;
+        car.VIN = request.VIN;
+        car.RegistrationNumber = request.RegistrationNumber;
+        car.EngineNumber = request.EngineNumber;
+        car.EngineType = request.EngineType;
+        car.Transmission = request.Transmission;
+        car.Colour = request.Colour;
+        car.Condition = request.Condition;
+        car.Description = request.Description;
+        car.CostPrice = request.CostPrice;
+        car.SellingPrice = request.SellingPrice;
+        car.UpdatedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+        return MapCar(car);
+    }
+
+    private static void ValidateCar(string make, string model, int year, string vin, decimal costPrice, decimal sellingPrice, string condition)
+    {
+        if (string.IsNullOrWhiteSpace(make) || string.IsNullOrWhiteSpace(model) || string.IsNullOrWhiteSpace(vin))
+            throw new InvalidOperationException("Make, model and VIN are required.");
+        if (year < 1886 || year > DateTime.UtcNow.Year + 1)
+            throw new InvalidOperationException("Enter a valid model year.");
+        if (costPrice < 0 || sellingPrice < 0 || decimal.Round(costPrice, 2) != costPrice || decimal.Round(sellingPrice, 2) != sellingPrice)
+            throw new InvalidOperationException("Prices must be non-negative amounts in whole cents.");
+        if (condition is not (PartConditions.Good or PartConditions.Fair or PartConditions.Poor))
+            throw new InvalidOperationException("Select a valid car condition.");
+    }
+
+    private static CarInventoryDto MapCar(CarInventory car) => new(
+        car.Id, car.Make, car.Model, car.Year, car.VIN, car.RegistrationNumber,
+        car.EngineNumber, car.EngineType, car.Transmission, car.Colour, car.Condition,
+        car.Description, car.CostPrice, car.SellingPrice, car.Status, car.CreatedAt, car.UpdatedAt);
+
     public async Task<List<CustomerDto>> GetCustomersAsync(string? search = null)
     {
         var query = context.Customers.AsQueryable();
@@ -18,11 +109,12 @@ public class InventoryService(AppDbContext context)
                 c.FirstName.ToLower().Contains(term) ||
                 c.LastName.ToLower().Contains(term) ||
                 c.Phone.Contains(term) ||
+                (c.Address != null && c.Address.ToLower().Contains(term)) ||
                 (c.Email != null && c.Email.ToLower().Contains(term)));
         }
 
         return await query.OrderBy(c => c.LastName).ThenBy(c => c.FirstName)
-            .Select(c => new CustomerDto(c.Id, c.FirstName, c.LastName, c.Phone, c.Email, c.CreatedAt))
+            .Select(c => new CustomerDto(c.Id, c.FirstName, c.LastName, c.Phone, c.Email, c.Address, c.CreatedAt))
             .ToListAsync();
     }
 
@@ -33,11 +125,12 @@ public class InventoryService(AppDbContext context)
             FirstName = request.FirstName,
             LastName = request.LastName,
             Phone = request.Phone,
-            Email = request.Email
+            Email = request.Email,
+            Address = request.Address
         };
         context.Customers.Add(customer);
         await context.SaveChangesAsync();
-        return new CustomerDto(customer.Id, customer.FirstName, customer.LastName, customer.Phone, customer.Email, customer.CreatedAt);
+        return new CustomerDto(customer.Id, customer.FirstName, customer.LastName, customer.Phone, customer.Email, customer.Address, customer.CreatedAt);
     }
 
     public async Task<CustomerDto?> UpdateCustomerAsync(int id, UpdateCustomerRequest request)
@@ -48,8 +141,9 @@ public class InventoryService(AppDbContext context)
         customer.LastName = request.LastName;
         customer.Phone = request.Phone;
         customer.Email = request.Email;
+        customer.Address = request.Address;
         await context.SaveChangesAsync();
-        return new CustomerDto(customer.Id, customer.FirstName, customer.LastName, customer.Phone, customer.Email, customer.CreatedAt);
+        return new CustomerDto(customer.Id, customer.FirstName, customer.LastName, customer.Phone, customer.Email, customer.Address, customer.CreatedAt);
     }
 
     public async Task<List<VehicleDto>> GetVehiclesAsync(string? search = null)

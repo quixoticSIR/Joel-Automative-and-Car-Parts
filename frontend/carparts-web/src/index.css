@@ -166,24 +166,25 @@ tr.clickable:hover { background: #223041; }
 }
 
 .receipt { max-width: 40rem; margin-inline: auto; color: #18202a; background: white; }
-.receipt header { border-bottom: 1px solid #bbb; }
-.receipt th, .receipt td { color: inherit; border-color: #ccc; }
-.receipt th:last-child, .receipt td:last-child { text-align: right; }
-.receipt small { display: block; }
-.receipt dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
-.receipt dd { text-align: right; margin: 0; }
+.quote-document { max-width: 48rem; margin-inline: auto; color: #18202a; background: white; }
+.receipt header, .quote-document header { border-bottom: 1px solid #bbb; }
+.receipt th, .receipt td, .quote-document th, .quote-document td { color: inherit; border-color: #ccc; }
+.receipt th:last-child, .receipt td:last-child, .quote-document th:last-child, .quote-document td:last-child { text-align: right; }
+.receipt small, .quote-document small { display: block; }
+.receipt dl, .quote-document dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+.receipt dd, .quote-document dd { text-align: right; margin: 0; }
 @media print {
-  body:has(.receipt), body:has(.receipt) .main { color: black; background: white; padding: 0; overflow: visible; }
-  .app-shell:has(.receipt) { display: block; }
-  .app-shell:has(.receipt) .sidebar, .receipt .page-actions { display: none; }
-  .receipt { max-width: none; margin: 0; padding: 0; border: 0; }
-  .receipt tr { break-inside: avoid; }
+  body:has(.receipt), body:has(.quote-document), body:has(.receipt) .main, body:has(.quote-document) .main { color: black; background: white; padding: 0; overflow: visible; }
+  .app-shell:has(.receipt), .app-shell:has(.quote-document) { display: block; }
+  .app-shell:has(.receipt) .sidebar, .app-shell:has(.quote-document) .sidebar, .receipt .page-actions, .quote-document .page-actions { display: none; }
+  .receipt, .quote-document { max-width: none; margin: 0; padding: 0; border: 0; }
+  .receipt tr, .quote-document tr { break-inside: avoid; }
 }
 
 .company-logo { display: block; width: 8rem; max-width: 100%; height: auto; }
 .sidebar .company-logo, .login-card .company-logo { background: #fff; border-radius: .5rem; padding: .3rem; }
 .login-card .company-logo { width: 10rem; margin-bottom: 1rem; }
-.receipt .company-logo { margin-bottom: .5rem; }
+.receipt .company-logo, .quote-document .company-logo { margin-bottom: .5rem; }
 @media print {
-  .receipt .company-logo { width: 32mm; }
+  .receipt .company-logo, .quote-document .company-logo { width: 32mm; }
 }

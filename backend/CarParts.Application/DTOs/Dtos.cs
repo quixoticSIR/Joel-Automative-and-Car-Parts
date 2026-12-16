@@ -6,12 +6,21 @@ public record UserDto(int Id, string FirstName, string LastName, string Username
 public record CreateUserRequest(string FirstName, string LastName, string Username, string Password, string Role);
 public record UpdateUserRequest(string FirstName, string LastName, string Role, bool IsActive);
 
-public record CustomerDto(int Id, string FirstName, string LastName, string Phone, string? Email, DateTime CreatedAt);
-public record CreateCustomerRequest(string FirstName, string LastName, string Phone, string? Email);
-public record UpdateCustomerRequest(string FirstName, string LastName, string Phone, string? Email);
+public record CustomerDto(int Id, string FirstName, string LastName, string Phone, string? Email, string? Address, DateTime CreatedAt);
+public record CreateCustomerRequest(string FirstName, string LastName, string Phone, string? Email, string? Address);
+public record UpdateCustomerRequest(string FirstName, string LastName, string Phone, string? Email, string? Address);
 
 public record VehicleDto(int Id, string Make, string Model, int Year, string VIN, string RegistrationNumber,
     string EngineNumber, string EngineType, string Transmission, string Colour, string Status, DateTime CreatedAt, int PartCount);
+public record CarInventoryDto(int Id, string Make, string Model, int Year, string VIN, string RegistrationNumber,
+    string EngineNumber, string EngineType, string Transmission, string Colour, string Condition, string? Description,
+    decimal CostPrice, decimal SellingPrice, string Status, DateTime CreatedAt, DateTime UpdatedAt);
+public record CreateCarRequest(string Make, string Model, int Year, string VIN, string RegistrationNumber,
+    string EngineNumber, string EngineType, string Transmission, string Colour, string Condition, string? Description,
+    decimal CostPrice, decimal SellingPrice);
+public record UpdateCarRequest(string Make, string Model, int Year, string VIN, string RegistrationNumber,
+    string EngineNumber, string EngineType, string Transmission, string Colour, string Condition, string? Description,
+    decimal CostPrice, decimal SellingPrice);
 public record CreateVehicleRequest(string Make, string Model, int Year, string VIN, string RegistrationNumber,
     string EngineNumber, string EngineType, string Transmission, string Colour, string Status);
 public record UpdateVehicleRequest(string Make, string Model, int Year, string VIN, string RegistrationNumber,
@@ -43,15 +52,27 @@ public record StockMovementDto(int Id, int PartId, string PartName, string Movem
 public record CreateStockAdjustmentRequest(int PartId, int Quantity, string Reason);
 
 public record SaleItemRequest(int PartId, int Quantity, decimal? UnitPrice, decimal Discount);
-public record CreateSaleRequest(int? CustomerId, decimal Discount, string PaymentMethod, List<SaleItemRequest> Items);
+public record CarSaleItemRequest(int CarInventoryId, decimal Discount);
+public record CreateSaleRequest(int? CustomerId, decimal Discount, string PaymentMethod, List<SaleItemRequest> Items,
+    List<CarSaleItemRequest>? Cars = null);
 public record SaleItemDto(int Id, int PartId, string PartName, int Quantity, decimal UnitPrice, decimal Discount, decimal TotalPrice);
+public record CarSaleItemDto(int Id, int CarInventoryId, string Make, string Model, int Year, string VIN,
+    decimal UnitPrice, decimal Discount, decimal TotalPrice);
+public record QuoteItemDto(int Id, string ItemType, int? PartId, int? CarInventoryId, string Description,
+    string? Details, int Quantity, decimal UnitPrice, decimal Discount, decimal TotalPrice);
+public record QuoteDto(int Id, string QuoteNumber, int CustomerId, string CustomerName, string? CustomerAddress,
+    DateTime CreatedAt, decimal SubTotal, decimal Discount, decimal TaxAmount, decimal TotalAmount, string Status,
+    int? ConvertedSaleId, List<QuoteItemDto> Items);
+public record CreateQuoteRequest(int CustomerId, decimal Discount, List<SaleItemRequest> Items, List<CarSaleItemRequest> Cars);
+public record ConvertQuoteRequest(string PaymentMethod, Guid AttemptId);
 public record SaleDto(int Id, string SaleNumber, int? CustomerId, string? CustomerName, string UserName,
     DateTime SaleDate, decimal SubTotal, decimal Discount, decimal TotalAmount, string PaymentMethod, string Status,
-    List<SaleItemDto> Items, string? InvoiceNumber, int? InvoiceId);
+    List<SaleItemDto> Items, string? InvoiceNumber, int? InvoiceId, List<CarSaleItemDto> Cars);
 
 public record InvoiceDto(int Id, string InvoiceNumber, int SaleId, string SaleNumber, int? CustomerId,
-    string? CustomerName, DateTime InvoiceDate, DateTime? DueDate, decimal SubTotal, decimal Discount,
-    decimal TaxAmount, decimal TotalAmount, string Status, decimal AmountPaid, List<SaleItemDto> Items, List<string> PaymentMethods);
+    string? CustomerName, string? CustomerAddress, DateTime InvoiceDate, DateTime? DueDate, decimal SubTotal, decimal Discount,
+    decimal TaxAmount, decimal TotalAmount, string Status, decimal AmountPaid, List<SaleItemDto> Items, List<string> PaymentMethods,
+    List<CarSaleItemDto> Cars);
 public record CreatePaymentRequest(int InvoiceId, decimal Amount, string PaymentMethod, string? Reference);
 
 public record PaymentDto(int Id, int InvoiceId, string InvoiceNumber, decimal Amount, string PaymentMethod,
@@ -71,6 +92,6 @@ public record DashboardDto(
     List<ReturnDto> RecentReturns);
 
 public record InventoryStats(int TotalParts, int AvailableParts, int SoldParts, int ReservedParts,
-    int DamagedParts, int LowStockParts);
+    int DamagedParts, int LowStockParts, int TotalCars, int AvailableCars, int SoldCars);
 public record SalesStats(decimal TodaySales, decimal WeeklySales, decimal MonthlySales, int TransactionCount);
 public record FinancialStats(decimal TotalRevenue, decimal CostOfGoods, decimal EstimatedProfit);

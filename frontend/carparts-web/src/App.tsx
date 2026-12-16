@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useAuth } from './auth'
 import { CategoriesPage } from './pages/Categories'
+import { CarsPage } from './pages/Cars'
 import { CustomersPage } from './pages/Customers'
 import { DashboardPage } from './pages/Dashboard'
 import { InvoicesPage } from './pages/Invoices'
@@ -10,6 +11,7 @@ import { LoginPage } from './pages/Login'
 import { PartsPage } from './pages/Parts'
 import { PaymentsPage } from './pages/Payments'
 import { PosPage } from './pages/Pos'
+import { QuotesPage } from './pages/Quotes'
 import { ReturnsPage } from './pages/Returns'
 import { SalesPage } from './pages/Sales'
 import { StockPage } from './pages/Stock'
@@ -42,7 +44,9 @@ export default function App() {
       >
         <Route path="/" element={<DashboardPage />} />
         <Route path="/pos" element={<PosPage />} />
+        <Route path="/quotes" element={<QuotesPage />} />
         <Route path="/parts" element={<PartsPage />} />
+        <Route path="/cars" element={<CarsPage />} />
         <Route path="/vehicles" element={<VehiclesPage />} />
         <Route path="/customers" element={<CustomersPage />} />
         <Route path="/sales" element={<SalesPage />} />

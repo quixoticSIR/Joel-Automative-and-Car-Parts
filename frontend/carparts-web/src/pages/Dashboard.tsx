@@ -28,6 +28,9 @@ export function DashboardPage() {
         <div className="stat"><span>Reserved</span><strong>{inventory.reservedParts}</strong></div>
         <div className="stat"><span>Damaged</span><strong>{inventory.damagedParts}</strong></div>
         <div className="stat"><span>Low stock</span><strong>{inventory.lowStockParts}</strong></div>
+        <div className="stat"><span>Whole cars</span><strong>{inventory.totalCars}</strong></div>
+        <div className="stat"><span>Cars available</span><strong>{inventory.availableCars}</strong></div>
+        <div className="stat"><span>Cars sold</span><strong>{inventory.soldCars}</strong></div>
       </div>
       <div className="stats">
         <div className="stat"><span>Today</span><strong>{zar(sales.todaySales)}</strong></div>

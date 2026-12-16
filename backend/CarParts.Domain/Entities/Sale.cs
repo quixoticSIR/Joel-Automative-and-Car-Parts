@@ -17,6 +17,7 @@ public class Sale
     public Customer? Customer { get; set; }
     public User User { get; set; } = null!;
     public ICollection<SaleItem> Items { get; set; } = [];
+    public ICollection<CarSaleItem> CarItems { get; set; } = [];
     public Invoice? Invoice { get; set; }
     public ICollection<Return> Returns { get; set; } = [];
 }

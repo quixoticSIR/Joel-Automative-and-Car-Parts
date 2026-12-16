@@ -31,6 +31,10 @@ public class DashboardService(AppDbContext context, InventoryService inventorySe
         var costOfGoods = soldPartIds
             .Join(parts, si => si.PartId, p => p.Id, (si, p) => p.CostPrice * si.Quantity)
             .Sum();
+        costOfGoods += await context.CarSaleItems
+            .Where(item => item.Sale.Status == SaleStatuses.Completed)
+            .SumAsync(item => item.CostPrice);
+        var cars = await context.CarInventory.ToListAsync();
 
         var inventory = new InventoryStats(
             parts.Count,
@@ -38,7 +42,10 @@ public class DashboardService(AppDbContext context, InventoryService inventorySe
             parts.Count(p => p.Status == PartStatuses.Sold),
             parts.Count(p => p.Status == PartStatuses.Reserved),
             parts.Count(p => p.Status == PartStatuses.Damaged),
-            parts.Count(p => p.Status == PartStatuses.Available && p.Quantity <= 1 && p.Quantity > 0));
+            parts.Count(p => p.Status == PartStatuses.Available && p.Quantity <= 1 && p.Quantity > 0),
+            cars.Count,
+            cars.Count(c => c.Status == CarInventoryStatuses.Available),
+            cars.Count(c => c.Status == CarInventoryStatuses.Sold));
 
         var sales = new SalesStats(todaySales, weeklySales, monthlySales, completedSales.Count);
         var totalRevenue = completedSales.Sum(s => s.TotalAmount);

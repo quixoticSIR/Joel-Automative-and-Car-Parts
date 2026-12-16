@@ -21,6 +21,81 @@ public static class DependencyInjection
         using var scope = services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await context.Database.EnsureCreatedAsync();
+        var hasCustomerAddress = await context.Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS Value FROM pragma_table_info('Customers') WHERE name = 'Address'")
+            .SingleAsync() > 0;
+        if (!hasCustomerAddress)
+            await context.Database.ExecuteSqlRawAsync("ALTER TABLE \"Customers\" ADD COLUMN \"Address\" TEXT NULL");
+
+        await context.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "CarInventory" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CarInventory" PRIMARY KEY AUTOINCREMENT,
+                "Make" TEXT NOT NULL,
+                "Model" TEXT NOT NULL,
+                "Year" INTEGER NOT NULL,
+                "VIN" TEXT NOT NULL,
+                "RegistrationNumber" TEXT NOT NULL,
+                "EngineNumber" TEXT NOT NULL,
+                "EngineType" TEXT NOT NULL,
+                "Transmission" TEXT NOT NULL,
+                "Colour" TEXT NOT NULL,
+                "Condition" TEXT NOT NULL,
+                "Description" TEXT NULL,
+                "CostPrice" TEXT NOT NULL,
+                "SellingPrice" TEXT NOT NULL,
+                "Status" TEXT NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "UpdatedAt" TEXT NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_CarInventory_VIN" ON "CarInventory" ("VIN");
+            CREATE TABLE IF NOT EXISTS "CarSaleItems" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_CarSaleItems" PRIMARY KEY AUTOINCREMENT,
+                "SaleId" INTEGER NOT NULL,
+                "CarInventoryId" INTEGER NOT NULL,
+                "CostPrice" TEXT NOT NULL,
+                "UnitPrice" TEXT NOT NULL,
+                "Discount" TEXT NOT NULL,
+                "TotalPrice" TEXT NOT NULL,
+                CONSTRAINT "FK_CarSaleItems_Sales_SaleId" FOREIGN KEY ("SaleId") REFERENCES "Sales" ("Id") ON DELETE CASCADE,
+                CONSTRAINT "FK_CarSaleItems_CarInventory_CarInventoryId" FOREIGN KEY ("CarInventoryId") REFERENCES "CarInventory" ("Id") ON DELETE RESTRICT
+            );
+            CREATE INDEX IF NOT EXISTS "IX_CarSaleItems_SaleId" ON "CarSaleItems" ("SaleId");
+            CREATE INDEX IF NOT EXISTS "IX_CarSaleItems_CarInventoryId" ON "CarSaleItems" ("CarInventoryId");
+            CREATE TABLE IF NOT EXISTS "Quotes" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_Quotes" PRIMARY KEY AUTOINCREMENT,
+                "QuoteNumber" TEXT NOT NULL,
+                "CustomerId" INTEGER NOT NULL,
+                "CreatedBy" INTEGER NOT NULL,
+                "CreatedAt" TEXT NOT NULL,
+                "SubTotal" TEXT NOT NULL,
+                "Discount" TEXT NOT NULL,
+                "TaxAmount" TEXT NOT NULL,
+                "TotalAmount" TEXT NOT NULL,
+                "Status" TEXT NOT NULL,
+                "ConvertedSaleId" INTEGER NULL,
+                "ConvertedAt" TEXT NULL,
+                CONSTRAINT "FK_Quotes_Customers_CustomerId" FOREIGN KEY ("CustomerId") REFERENCES "Customers" ("Id") ON DELETE RESTRICT,
+                CONSTRAINT "FK_Quotes_Users_CreatedBy" FOREIGN KEY ("CreatedBy") REFERENCES "Users" ("Id") ON DELETE RESTRICT,
+                CONSTRAINT "FK_Quotes_Sales_ConvertedSaleId" FOREIGN KEY ("ConvertedSaleId") REFERENCES "Sales" ("Id") ON DELETE SET NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Quotes_QuoteNumber" ON "Quotes" ("QuoteNumber");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Quotes_ConvertedSaleId" ON "Quotes" ("ConvertedSaleId");
+            CREATE TABLE IF NOT EXISTS "QuoteItems" (
+                "Id" INTEGER NOT NULL CONSTRAINT "PK_QuoteItems" PRIMARY KEY AUTOINCREMENT,
+                "QuoteId" INTEGER NOT NULL,
+                "ItemType" TEXT NOT NULL,
+                "PartId" INTEGER NULL,
+                "CarInventoryId" INTEGER NULL,
+                "Description" TEXT NOT NULL,
+                "Details" TEXT NULL,
+                "Quantity" INTEGER NOT NULL,
+                "UnitPrice" TEXT NOT NULL,
+                "Discount" TEXT NOT NULL,
+                "TotalPrice" TEXT NOT NULL,
+                CONSTRAINT "FK_QuoteItems_Quotes_QuoteId" FOREIGN KEY ("QuoteId") REFERENCES "Quotes" ("Id") ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS "IX_QuoteItems_QuoteId" ON "QuoteItems" ("QuoteId");
+            """);
 
         if (await context.Users.AnyAsync()) return;
 

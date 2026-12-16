@@ -18,8 +18,16 @@ var part = new Part
     Location = new Location { Name = "Shelf" }, Quantity = 1, SellingPrice = 100.10m,
     Status = PartStatuses.Available
 };
-db.AddRange(user, part);
+var car = new CarInventory
+{
+    Make = "Toyota", Model = "Corolla", Year = 2018, VIN = "TESTVIN001",
+    Condition = PartConditions.Good, CostPrice = 80000, SellingPrice = 100000,
+    Status = CarInventoryStatuses.Available
+};
+var customer = new Customer { FirstName = "Test", LastName = "Customer", Phone = "000", Address = "1 Test Street" };
+db.AddRange(user, part, car, customer);
 await db.SaveChangesAsync();
+Check((await new InventoryService(db).GetCustomersAsync()).Single().Address == "1 Test Street", "Customer address");
 
 var sales = new SalesService(db);
 var item = new SaleItemRequest(part.Id, 1, 100.10m, 0);
@@ -47,7 +55,31 @@ await sales.RecordPaymentAsync(new(invoiceId, 60, PaymentMethods.Card, null), us
 Check((await sales.GetInvoiceAsync(invoiceId))!.Status == InvoiceStatuses.PartiallyPaid, "Partial payment");
 await sales.RecordPaymentAsync(new(invoiceId, 55.12m, PaymentMethods.Cash, null), user.Id);
 Check((await sales.GetInvoiceAsync(invoiceId))!.Status == InvoiceStatuses.Paid, "Final payment");
-Console.WriteLine("Checkout, retry, payment and return checks passed.");
+
+var quote = await sales.CreateQuoteAsync(
+    new CreateQuoteRequest(customer.Id, 0, [], [new CarSaleItemRequest(car.Id, 1000)]), user.Id);
+Check(quote.TotalAmount == 113850m && quote.TaxAmount == 14850m &&
+    quote.CustomerAddress == "1 Test Street" && quote.Status == QuoteStatuses.Open, "Quote with VAT and customer address");
+db.ChangeTracker.Clear();
+Check((await db.CarInventory.SingleAsync()).Status == CarInventoryStatuses.Available, "Quotation does not reserve car");
+var quoteAttempt = Guid.NewGuid();
+var carCheckout = await sales.ConvertQuoteToSaleAsync(quote.Id,
+    new ConvertQuoteRequest(PaymentMethods.Card, quoteAttempt), user.Id);
+Check(carCheckout.TotalAmount == 113850m && carCheckout.AmountPaid == 113850m &&
+    carCheckout.CustomerAddress == "1 Test Street" && carCheckout.Cars.Single().TotalPrice == 99000m,
+    "Quote converts to paid car sale");
+var replayedQuote = await sales.ConvertQuoteToSaleAsync(quote.Id,
+    new ConvertQuoteRequest(PaymentMethods.Card, quoteAttempt), user.Id);
+Check(replayedQuote.Id == carCheckout.Id && await db.Payments.CountAsync() == 4, "Quote conversion retry");
+db.ChangeTracker.Clear();
+Check((await db.CarInventory.SingleAsync()).Status == CarInventoryStatuses.Sold, "Car marked sold");
+await Reject(() => sales.CreateQuoteAsync(
+    new CreateQuoteRequest(customer.Id, 0, [], [new CarSaleItemRequest(car.Id, 0)]), user.Id));
+await sales.CancelSaleAsync(carCheckout.SaleId, user.Id);
+db.ChangeTracker.Clear();
+Check((await db.CarInventory.SingleAsync()).Status == CarInventoryStatuses.Available, "Cancelled car sale restores inventory");
+Check((await sales.GetQuotesAsync()).Single().Status == QuoteStatuses.Converted, "Quote marked converted");
+Console.WriteLine("Checkout, VAT, quote conversion, payment and return checks passed.");
 
 static void Check(bool passed, string name)
 {

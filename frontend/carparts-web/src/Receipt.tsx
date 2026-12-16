@@ -16,15 +16,25 @@ export function Receipt({ invoice, method, onClose, closeLabel }: {
         <h1>Sale receipt</h1>
         <p>{invoice.invoiceNumber} · {when(invoice.invoiceDate)}</p>
       </header>
-      <p>Sale {invoice.saleNumber}<br />Customer: {invoice.customerName || 'Walk-in'}</p>
+      <p>Sale {invoice.saleNumber}<br />Customer: {invoice.customerName || 'Walk-in'}
+        {invoice.customerAddress ? <><br />Address: {invoice.customerAddress}</> : null}
+      </p>
       <table>
         <thead><tr><th>Part</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
-        <tbody>{invoice.items.map(item => (
-          <tr key={item.id}>
-            <td>{item.partName}{item.discount > 0 && <small>Line discount {zar(item.discount)}</small>}</td>
-            <td>{item.quantity}</td><td>{zar(item.unitPrice)}</td><td>{zar(item.totalPrice)}</td>
-          </tr>
-        ))}</tbody>
+        <tbody>
+          {invoice.items.map(item => (
+            <tr key={`part-${item.id}`}>
+              <td>{item.partName}{item.discount > 0 && <small>Line discount {zar(item.discount)}</small>}</td>
+              <td>{item.quantity}</td><td>{zar(item.unitPrice)}</td><td>{zar(item.totalPrice)}</td>
+            </tr>
+          ))}
+          {invoice.cars.map(car => (
+            <tr key={`car-${car.id}`}>
+              <td>{car.make} {car.model} ({car.year})<small>VIN {car.vin}{car.discount > 0 ? ` · Discount ${zar(car.discount)}` : ''}</small></td>
+              <td>1</td><td>{zar(car.unitPrice)}</td><td>{zar(car.totalPrice)}</td>
+            </tr>
+          ))}
+        </tbody>
       </table>
       <dl>
         <dt>Subtotal</dt><dd>{zar(invoice.subTotal)}</dd>

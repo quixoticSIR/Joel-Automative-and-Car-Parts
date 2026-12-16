@@ -28,6 +28,19 @@ public static class VehicleStatuses
     public const string Completed = "Completed";
 }
 
+public static class CarInventoryStatuses
+{
+    public const string Available = "Available";
+    public const string Sold = "Sold";
+}
+
+public static class QuoteStatuses
+{
+    public const string Open = "Open";
+    public const string Converted = "Converted";
+    public const string Cancelled = "Cancelled";
+}
+
 public static class MovementTypes
 {
     public const string StockIn = "Stock In";

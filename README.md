@@ -23,7 +23,17 @@ Open the local address printed by Vite. The API uses the included SQLite databas
 
 ## Receipts
 
-Open **POS**, add the parts, choose a payment method and select **Checkout & pay**. The paid receipt opens automatically. Select **Print receipt** to print it or save a PDF through the browser. **New sale** starts an empty cart. To reprint a previous paid receipt, open **Invoices**, search for the sale or invoice number and select **View receipt**.
+Open **POS**, add parts or cars, choose a payment method and select **Checkout & pay**. Receipts and invoices include 15% VAT. The paid receipt opens automatically. Select **Print receipt** to print it or save a PDF through the browser. **New sale** starts an empty cart. To reprint a previous paid receipt, open **Invoices**, search for the sale or invoice number and select **View receipt**.
+
+## Whole-car sales
+
+Add complete cars under **Cars for sale**. This inventory is separate from **Vehicles**, which continues to track donor vehicles used for parts. At **POS**, switch between Parts and Cars to add products to the cart; cars are sold one at a time through the same checkout, invoice, and payment flow. Cancelling a sale makes its car available again.
+
+## Quotations
+
+Select a customer and add parts or cars in **POS**, then choose **Save quotation**. Saved quotations are available under **Quotations**. They do not reserve stock; availability and quoted prices are rechecked when you convert a quotation to a sale and record payment.
+
+Customer records can also store an address, which is shown on quotations and receipts.
 
 ## Checkout regression check
 

@@ -34,11 +34,14 @@ export function SalesPage() {
             <thead><tr><th>Part</th><th>Qty</th><th>Price</th><th>Total</th></tr></thead>
             <tbody>
               {s.items.map((i) => (
-                <tr key={i.id}><td>{i.partName}</td><td>{i.quantity}</td><td>{zar(i.unitPrice)}</td><td>{zar(i.totalPrice)}</td></tr>
+                <tr key={`part-${i.id}`}><td>{i.partName}</td><td>{i.quantity}</td><td>{zar(i.unitPrice)}</td><td>{zar(i.totalPrice)}</td></tr>
+              ))}
+              {s.cars.map((car) => (
+                <tr key={`car-${car.id}`}><td>{car.make} {car.model} ({car.year}) · VIN {car.vin}</td><td>1</td><td>{zar(car.unitPrice)}</td><td>{zar(car.totalPrice)}</td></tr>
               ))}
             </tbody>
           </table>
-          <p><strong>Total before VAT {zar(s.totalAmount)}</strong> via {s.paymentMethod}</p>
+          <p><strong>Total {zar(s.totalAmount)}</strong> via {s.paymentMethod}</p>
           {s.status === 'Completed' ? <Button variant="danger" onClick={() => void cancel(s.id)}>Cancel sale</Button> : null}
         </div>
       ))}

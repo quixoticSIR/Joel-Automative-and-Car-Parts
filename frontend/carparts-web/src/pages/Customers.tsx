@@ -9,7 +9,7 @@ export function CustomersPage() {
   const [error, setError] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Customer | null>(null)
-  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '', email: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', phone: '', email: '', address: '' })
 
   const load = () => api.customers(search).then(setItems).catch((e: Error) => setError(e.message))
   useEffect(() => { void load() }, [])
@@ -17,7 +17,7 @@ export function CustomersPage() {
   const save = async (e: FormEvent) => {
     e.preventDefault()
     try {
-      const body = { ...form, email: form.email || null }
+      const body = { ...form, email: form.email || null, address: form.address || null }
       if (editing) await api.updateCustomer(editing.id, body)
       else await api.createCustomer(body)
       setOpen(false)
@@ -29,21 +29,22 @@ export function CustomersPage() {
 
   return (
     <div>
-      <PageHeader title="Customers" subtitle="People who buy parts"
-        actions={<Button onClick={() => { setEditing(null); setForm({ firstName: '', lastName: '', phone: '', email: '' }); setOpen(true) }}>Add customer</Button>} />
-      <SearchBox value={search} onChange={setSearch} placeholder="Name, phone, email" onSubmit={() => void load()} />
+      <PageHeader title="Customers" subtitle="People who buy cars and parts"
+        actions={<Button onClick={() => { setEditing(null); setForm({ firstName: '', lastName: '', phone: '', email: '', address: '' }); setError(null); setOpen(true) }}>Add customer</Button>} />
+      <SearchBox value={search} onChange={setSearch} placeholder="Name, phone, email, address" onSubmit={() => void load()} />
       <ErrorText error={error} />
       {items.length === 0 ? <Empty text="No customers" /> : (
         <div className="card table-wrap">
           <table>
-            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Address</th><th></th></tr></thead>
             <tbody>
               {items.map((c) => (
                 <tr key={c.id}>
                   <td>{c.firstName} {c.lastName}</td>
                   <td>{c.phone}</td>
                   <td>{c.email ?? '—'}</td>
-                  <td><Button variant="ghost" onClick={() => { setEditing(c); setForm({ firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email ?? '' }); setOpen(true) }}>Edit</Button></td>
+                  <td>{c.address ?? '—'}</td>
+                  <td><Button variant="ghost" onClick={() => { setEditing(c); setForm({ firstName: c.firstName, lastName: c.lastName, phone: c.phone, email: c.email ?? '', address: c.address ?? '' }); setError(null); setOpen(true) }}>Edit</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -58,6 +59,7 @@ export function CustomersPage() {
             <Field label="Last name"><input value={form.lastName} onChange={(e) => setForm({ ...form, lastName: e.target.value })} required /></Field>
             <Field label="Phone"><input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required /></Field>
             <Field label="Email"><input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="Address"><textarea value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
             <div style={{ gridColumn: '1 / -1' }}><Button type="submit">Save</Button></div>
           </form>
         </Modal>

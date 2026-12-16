@@ -16,6 +16,7 @@ public class SalesService(AppDbContext context)
             .Include(s => s.Customer)
             .Include(s => s.User)
             .Include(s => s.Items).ThenInclude(i => i.Part)
+            .Include(s => s.CarItems).ThenInclude(i => i.CarInventory)
             .Include(s => s.Invoice)
             .AsQueryable();
 
@@ -25,6 +26,8 @@ public class SalesService(AppDbContext context)
             query = query.Where(s =>
                 s.SaleNumber.ToLower().Contains(term) ||
                 (s.Invoice != null && s.Invoice.InvoiceNumber.ToLower().Contains(term)) ||
+                s.CarItems.Any(i => i.CarInventory.Make.ToLower().Contains(term) ||
+                    i.CarInventory.Model.ToLower().Contains(term) || i.CarInventory.VIN.ToLower().Contains(term)) ||
                 (s.Customer != null && (s.Customer.FirstName.ToLower().Contains(term) || s.Customer.LastName.ToLower().Contains(term))));
         }
 
@@ -38,6 +41,7 @@ public class SalesService(AppDbContext context)
             .Include(s => s.Customer)
             .Include(s => s.User)
             .Include(s => s.Items).ThenInclude(i => i.Part)
+            .Include(s => s.CarItems).ThenInclude(i => i.CarInventory)
             .Include(s => s.Invoice)
             .FirstOrDefaultAsync(s => s.Id == id);
         return sale is null ? null : MapSale(sale);
@@ -78,9 +82,203 @@ public class SalesService(AppDbContext context)
         return receipt;
     }
 
+    public async Task<List<QuoteDto>> GetQuotesAsync(string? search = null)
+    {
+        var query = context.Quotes.Include(q => q.Customer).Include(q => q.Items).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.ToLower();
+            query = query.Where(q =>
+                q.QuoteNumber.ToLower().Contains(term) ||
+                q.Customer.FirstName.ToLower().Contains(term) ||
+                q.Customer.LastName.ToLower().Contains(term));
+        }
+
+        var quotes = await query.OrderByDescending(q => q.CreatedAt).Take(100).ToListAsync();
+        return quotes.Select(MapQuote).ToList();
+    }
+
+    public async Task<QuoteDto?> GetQuoteAsync(int id)
+    {
+        var quote = await context.Quotes.Include(q => q.Customer).Include(q => q.Items)
+            .FirstOrDefaultAsync(q => q.Id == id);
+        return quote is null ? null : MapQuote(quote);
+    }
+
+    public async Task<QuoteDto> CreateQuoteAsync(CreateQuoteRequest request, int userId)
+    {
+        if (request.Items.Count == 0 && request.Cars.Count == 0)
+            throw new InvalidOperationException("A quotation must contain at least one item.");
+        if (!await context.Customers.AnyAsync(c => c.Id == request.CustomerId))
+            throw new InvalidOperationException("Select an existing customer for the quotation.");
+
+        var quantitiesByPart = request.Items.GroupBy(item => item.PartId)
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.Quantity));
+        foreach (var (partId, quantity) in quantitiesByPart)
+        {
+            var part = await context.Parts.FindAsync(partId)
+                ?? throw new InvalidOperationException($"Part {partId} not found.");
+            if (part.Status != PartStatuses.Available || part.Quantity < quantity)
+                throw new InvalidOperationException($"Insufficient available stock for part '{part.Name}'.");
+        }
+
+        if (request.Cars.Select(car => car.CarInventoryId).Distinct().Count() != request.Cars.Count)
+            throw new InvalidOperationException("A car can only appear once in a quotation.");
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var quoteItems = new List<QuoteItem>();
+        decimal subTotal = 0;
+
+        foreach (var item in request.Items)
+        {
+            var part = await context.Parts.FindAsync(item.PartId)
+                ?? throw new InvalidOperationException($"Part {item.PartId} not found.");
+            if (item.Quantity <= 0 || item.Discount < 0 ||
+                decimal.Round(item.Discount, 2) != item.Discount ||
+                item.Discount > part.SellingPrice * item.Quantity ||
+                item.UnitPrice.HasValue && item.UnitPrice.Value != part.SellingPrice)
+                throw new InvalidOperationException($"Check the price, quantity and discount for '{part.Name}'.");
+
+            var lineTotal = part.SellingPrice * item.Quantity - item.Discount;
+            subTotal += lineTotal;
+            quoteItems.Add(new QuoteItem
+            {
+                ItemType = "Part",
+                PartId = part.Id,
+                Description = part.Name,
+                Details = part.PartNumber,
+                Quantity = item.Quantity,
+                UnitPrice = part.SellingPrice,
+                Discount = item.Discount,
+                TotalPrice = lineTotal
+            });
+        }
+
+        foreach (var item in request.Cars)
+        {
+            var car = await context.CarInventory.FindAsync(item.CarInventoryId)
+                ?? throw new InvalidOperationException($"Car {item.CarInventoryId} not found.");
+            if (car.Status != CarInventoryStatuses.Available)
+                throw new InvalidOperationException($"'{car.Make} {car.Model}' is not available for quotation.");
+            if (item.Discount < 0 || decimal.Round(item.Discount, 2) != item.Discount || item.Discount > car.SellingPrice)
+                throw new InvalidOperationException($"Check the discount for '{car.Make} {car.Model}'.");
+
+            var lineTotal = car.SellingPrice - item.Discount;
+            subTotal += lineTotal;
+            quoteItems.Add(new QuoteItem
+            {
+                ItemType = "Car",
+                CarInventoryId = car.Id,
+                Description = $"{car.Make} {car.Model} ({car.Year})",
+                Details = $"VIN {car.VIN}",
+                Quantity = 1,
+                UnitPrice = car.SellingPrice,
+                Discount = item.Discount,
+                TotalPrice = lineTotal
+            });
+        }
+
+        if (request.Discount < 0 || request.Discount > subTotal || decimal.Round(request.Discount, 2) != request.Discount)
+            throw new InvalidOperationException("Quotation discount must be between zero and the subtotal, in whole cents.");
+
+        var taxableAmount = subTotal - request.Discount;
+        var quote = new Quote
+        {
+            QuoteNumber = await GenerateQuoteNumberAsync(),
+            CustomerId = request.CustomerId,
+            CreatedBy = userId,
+            SubTotal = subTotal,
+            Discount = request.Discount,
+            TaxAmount = Math.Round(taxableAmount * VatRate, 2, MidpointRounding.AwayFromZero),
+            TotalAmount = taxableAmount + Math.Round(taxableAmount * VatRate, 2, MidpointRounding.AwayFromZero),
+            Status = QuoteStatuses.Open,
+            Items = quoteItems
+        };
+        context.Quotes.Add(quote);
+        await context.SaveChangesAsync();
+        var result = (await GetQuoteAsync(quote.Id))!;
+        await transaction.CommitAsync();
+        return result;
+    }
+
+    public async Task<InvoiceDto> ConvertQuoteToSaleAsync(int quoteId, ConvertQuoteRequest request, int userId)
+    {
+        if (request.AttemptId == Guid.Empty)
+            throw new InvalidOperationException("A checkout reference is required.");
+        if (request.PaymentMethod is not (PaymentMethods.Cash or PaymentMethods.Card or PaymentMethods.Eft))
+            throw new InvalidOperationException("Select a valid payment method.");
+
+        await using var transaction = await context.Database.BeginTransactionAsync();
+        var reference = $"QUOTE-{quoteId}-{request.AttemptId:N}";
+        var previous = await context.Payments
+            .Where(p => p.Reference == reference && p.ReceivedBy == userId)
+            .Select(p => (int?)p.InvoiceId).FirstOrDefaultAsync();
+        if (previous.HasValue)
+            return (await GetInvoiceAsync(previous.Value))!;
+
+        var quote = await context.Quotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == quoteId)
+            ?? throw new InvalidOperationException("Quotation not found.");
+        if (quote.Status == QuoteStatuses.Converted && quote.ConvertedSaleId.HasValue)
+        {
+            var convertedInvoice = await context.Invoices.Where(i => i.SaleId == quote.ConvertedSaleId.Value)
+                .Select(i => (int?)i.Id).FirstOrDefaultAsync();
+            if (convertedInvoice.HasValue)
+                return (await GetInvoiceAsync(convertedInvoice.Value))!;
+        }
+        if (quote.Status != QuoteStatuses.Open)
+            throw new InvalidOperationException("Only open quotations can be converted to a sale.");
+
+        var carItems = quote.Items.Where(item => item.CarInventoryId.HasValue).ToList();
+        foreach (var item in carItems)
+        {
+            var car = await context.CarInventory.FindAsync(item.CarInventoryId!.Value)
+                ?? throw new InvalidOperationException($"Quoted car '{item.Description}' is no longer in inventory.");
+            if (car.SellingPrice != item.UnitPrice)
+                throw new InvalidOperationException($"The quoted price for '{item.Description}' has changed. Create a new quotation.");
+        }
+
+        var saleRequest = new CreateSaleRequest(
+            quote.CustomerId,
+            quote.Discount,
+            request.PaymentMethod,
+            quote.Items.Where(item => item.PartId.HasValue)
+                .Select(item => new SaleItemRequest(item.PartId!.Value, item.Quantity, item.UnitPrice, item.Discount)).ToList(),
+            carItems.Select(item => new CarSaleItemRequest(item.CarInventoryId!.Value, item.Discount)).ToList());
+        var invoice = await CreateInvoiceForSaleAsync(saleRequest, userId, useCataloguePrice: true);
+        invoice.Status = InvoiceStatuses.Paid;
+        quote.Status = QuoteStatuses.Converted;
+        quote.ConvertedSaleId = invoice.SaleId;
+        quote.ConvertedAt = DateTime.UtcNow;
+        context.Payments.Add(new Payment
+        {
+            InvoiceId = invoice.Id,
+            Amount = invoice.TotalAmount,
+            PaymentMethod = request.PaymentMethod,
+            ReceivedBy = userId,
+            Reference = reference,
+            Status = PaymentStatuses.Completed
+        });
+        await context.SaveChangesAsync();
+        var receipt = (await GetInvoiceAsync(invoice.Id))!;
+        await transaction.CommitAsync();
+        return receipt;
+    }
+
+    public async Task<QuoteDto?> CancelQuoteAsync(int id)
+    {
+        var quote = await context.Quotes.Include(q => q.Customer).Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id);
+        if (quote is null) return null;
+        if (quote.Status != QuoteStatuses.Open)
+            throw new InvalidOperationException("Only open quotations can be cancelled.");
+
+        quote.Status = QuoteStatuses.Cancelled;
+        await context.SaveChangesAsync();
+        return MapQuote(quote);
+    }
+
     private async Task<Invoice> CreateInvoiceForSaleAsync(CreateSaleRequest request, int userId, bool useCataloguePrice = false)
     {
-        if (request.Items.Count == 0)
+        if (request.Items.Count == 0 && request.Cars is not { Count: > 0 })
             throw new InvalidOperationException("Sale must contain at least one item.");
 
         if (request.CustomerId.HasValue && !await context.Customers.AnyAsync(c => c.Id == request.CustomerId))
@@ -140,6 +338,30 @@ public class SalesService(AppDbContext context)
             });
         }
 
+        var carSaleItems = new List<CarSaleItem>();
+        foreach (var item in request.Cars ?? [])
+        {
+            var car = await context.CarInventory.FindAsync(item.CarInventoryId)
+                ?? throw new InvalidOperationException($"Car {item.CarInventoryId} not found.");
+            if (car.Status != CarInventoryStatuses.Available)
+                throw new InvalidOperationException($"'{car.Make} {car.Model}' is not available for sale.");
+            if (item.Discount < 0 || decimal.Round(item.Discount, 2) != item.Discount || item.Discount > car.SellingPrice)
+                throw new InvalidOperationException("Check the discount on each car.");
+
+            var totalPrice = car.SellingPrice - item.Discount;
+            subTotal += totalPrice;
+            carSaleItems.Add(new CarSaleItem
+            {
+                CarInventory = car,
+                CostPrice = car.CostPrice,
+                UnitPrice = car.SellingPrice,
+                Discount = item.Discount,
+                TotalPrice = totalPrice
+            });
+            car.Status = CarInventoryStatuses.Sold;
+            car.UpdatedAt = DateTime.UtcNow;
+        }
+
         if (request.Discount < 0 || request.Discount > subTotal || decimal.Round(request.Discount, 2) != request.Discount)
             throw new InvalidOperationException("Sale discount must be between zero and the subtotal, in whole cents.");
         var totalAmount = subTotal - request.Discount;
@@ -153,7 +375,8 @@ public class SalesService(AppDbContext context)
             TotalAmount = totalAmount,
             PaymentMethod = request.PaymentMethod,
             Status = SaleStatuses.Completed,
-            Items = saleItems
+            Items = saleItems,
+            CarItems = carSaleItems
         };
 
         context.Sales.Add(sale);
@@ -161,8 +384,6 @@ public class SalesService(AppDbContext context)
 
         var taxableAmount = totalAmount;
         var taxAmount = Math.Round(taxableAmount * VatRate, 2, MidpointRounding.AwayFromZero);
-        var invoiceTotal = taxableAmount + taxAmount;
-
         var invoice = new Invoice
         {
             InvoiceNumber = await GenerateInvoiceNumberAsync(),
@@ -171,7 +392,7 @@ public class SalesService(AppDbContext context)
             SubTotal = subTotal,
             Discount = request.Discount,
             TaxAmount = taxAmount,
-            TotalAmount = invoiceTotal,
+            TotalAmount = taxableAmount + taxAmount,
             Status = InvoiceStatuses.Unpaid,
             DueDate = DateTime.UtcNow.AddDays(30)
         };
@@ -186,6 +407,7 @@ public class SalesService(AppDbContext context)
         await using var transaction = await context.Database.BeginTransactionAsync();
         var sale = await context.Sales
             .Include(s => s.Items)
+            .Include(s => s.CarItems).ThenInclude(i => i.CarInventory)
             .Include(s => s.Invoice)
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -215,6 +437,12 @@ public class SalesService(AppDbContext context)
             });
         }
 
+        foreach (var item in sale.CarItems)
+        {
+            item.CarInventory.Status = CarInventoryStatuses.Available;
+            item.CarInventory.UpdatedAt = DateTime.UtcNow;
+        }
+
         sale.Status = SaleStatuses.Cancelled;
         if (sale.Invoice is not null)
             sale.Invoice.Status = InvoiceStatuses.Cancelled;
@@ -229,6 +457,7 @@ public class SalesService(AppDbContext context)
         var query = context.Invoices
             .Include(i => i.Customer)
             .Include(i => i.Sale).ThenInclude(s => s.Items).ThenInclude(si => si.Part)
+            .Include(i => i.Sale).ThenInclude(s => s.CarItems).ThenInclude(si => si.CarInventory)
             .Include(i => i.Payments)
             .AsQueryable();
 
@@ -249,6 +478,7 @@ public class SalesService(AppDbContext context)
         var invoice = await context.Invoices
             .Include(i => i.Customer)
             .Include(i => i.Sale).ThenInclude(s => s.Items).ThenInclude(si => si.Part)
+            .Include(i => i.Sale).ThenInclude(s => s.CarItems).ThenInclude(si => si.CarInventory)
             .Include(i => i.Payments)
             .FirstOrDefaultAsync(i => i.Id == id);
         return invoice is null ? null : MapInvoice(invoice);
@@ -406,21 +636,40 @@ public class SalesService(AppDbContext context)
         return $"INV-{DateTime.UtcNow:yyyy}-{count:D4}";
     }
 
+    private async Task<string> GenerateQuoteNumberAsync()
+    {
+        var count = await context.Quotes.CountAsync() + 1;
+        return $"QUO-{DateTime.UtcNow:yyyy}-{count:D4}";
+    }
+
     private static SaleDto MapSale(Sale s) => new(
         s.Id, s.SaleNumber, s.CustomerId,
         s.Customer is not null ? $"{s.Customer.FirstName} {s.Customer.LastName}" : null,
         $"{s.User.FirstName} {s.User.LastName}",
         s.SaleDate, s.SubTotal, s.Discount, s.TotalAmount, s.PaymentMethod, s.Status,
         s.Items.Select(i => new SaleItemDto(i.Id, i.PartId, i.Part.Name, i.Quantity, i.UnitPrice, i.Discount, i.TotalPrice)).ToList(),
-        s.Invoice?.InvoiceNumber, s.Invoice?.Id);
+        s.Invoice?.InvoiceNumber, s.Invoice?.Id, s.CarItems.Select(MapCarSaleItem).ToList());
 
     private static InvoiceDto MapInvoice(Invoice i)
     {
         var amountPaid = i.Payments.Where(p => p.Status == PaymentStatuses.Completed).Sum(p => p.Amount);
         return new InvoiceDto(i.Id, i.InvoiceNumber, i.SaleId, i.Sale.SaleNumber, i.CustomerId,
             i.Customer is not null ? $"{i.Customer.FirstName} {i.Customer.LastName}" : null,
+            i.Customer?.Address,
             i.InvoiceDate, i.DueDate, i.SubTotal, i.Discount, i.TaxAmount, i.TotalAmount, i.Status, amountPaid,
             i.Sale.Items.Select(si => new SaleItemDto(si.Id, si.PartId, si.Part.Name, si.Quantity, si.UnitPrice, si.Discount, si.TotalPrice)).ToList(),
-            i.Payments.Where(p => p.Status == PaymentStatuses.Completed).Select(p => p.PaymentMethod).Distinct().ToList());
+            i.Payments.Where(p => p.Status == PaymentStatuses.Completed).Select(p => p.PaymentMethod).Distinct().ToList(),
+            i.Sale.CarItems.Select(MapCarSaleItem).ToList());
     }
+
+    private static CarSaleItemDto MapCarSaleItem(CarSaleItem item) => new(
+        item.Id, item.CarInventoryId, item.CarInventory.Make, item.CarInventory.Model,
+        item.CarInventory.Year, item.CarInventory.VIN, item.UnitPrice, item.Discount, item.TotalPrice);
+
+    private static QuoteDto MapQuote(Quote quote) => new(
+        quote.Id, quote.QuoteNumber, quote.CustomerId, $"{quote.Customer.FirstName} {quote.Customer.LastName}",
+        quote.Customer.Address, quote.CreatedAt, quote.SubTotal, quote.Discount, quote.TaxAmount,
+        quote.TotalAmount, quote.Status, quote.ConvertedSaleId,
+        quote.Items.Select(item => new QuoteItemDto(item.Id, item.ItemType, item.PartId, item.CarInventoryId,
+            item.Description, item.Details, item.Quantity, item.UnitPrice, item.Discount, item.TotalPrice)).ToList());
 }
