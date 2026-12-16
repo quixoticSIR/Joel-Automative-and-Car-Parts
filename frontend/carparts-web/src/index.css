@@ -168,6 +168,13 @@ tr.clickable:hover { background: #223041; }
 .receipt { max-width: 40rem; margin-inline: auto; color: #18202a; background: white; }
 .quote-document { max-width: 48rem; margin-inline: auto; color: #18202a; background: white; }
 .receipt header, .quote-document header { border-bottom: 1px solid #bbb; }
+.receipt-header-row, .receipt-title { display: flex; justify-content: space-between; gap: 1rem; }
+.receipt-header-row { align-items: flex-start; }
+.receipt-title { align-items: baseline; }
+.receipt-title h1, .receipt-title p { margin-block: .5rem; }
+.receipt-title p { text-align: right; }
+.receipt-contact { margin: 0; text-align: right; font-size: .9rem; font-style: normal; line-height: 1.4; overflow-wrap: anywhere; }
+.receipt-contact a { color: inherit; text-decoration: none; }
 .receipt th, .receipt td, .quote-document th, .quote-document td { color: inherit; border-color: #ccc; }
 .receipt th:last-child, .receipt td:last-child, .quote-document th:last-child, .quote-document td:last-child { text-align: right; }
 .receipt small, .quote-document small { display: block; }

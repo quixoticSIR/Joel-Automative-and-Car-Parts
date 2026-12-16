@@ -12,10 +12,24 @@ export function Receipt({ invoice, method, onClose, closeLabel }: {
   return (
     <section className="receipt card" aria-label="Sale receipt">
       <header>
-        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Hollyridge Truck and Car Parts" width="1774" height="887" />
-        <p className="company-details">Reg: 2012/199182/07<br />Tax: 475 0313464</p>
-        <h1>Sale receipt</h1>
-        <p>{invoice.invoiceNumber} · {when(invoice.invoiceDate)}</p>
+        <div className="receipt-header-row">
+          <div className="receipt-company">
+            <img className="company-logo" src="/joel-car-parts-logo.png" alt="Hollyridge Truck and Car Parts" width="1774" height="887" />
+            <p className="company-details">Reg: 2012/199182/07<br />Tax: 475 0313464</p>
+          </div>
+          <address className="receipt-contact">
+            78 Poodle Close<br />
+            Austin View<br />
+            Midrand<br />
+            1668<br />
+            <a href="tel:0679023134">Cell: 0679023134</a><br />
+            <a href="mailto:mashavahlengani@gmail.com">mashavahlengani@gmail.com</a>
+          </address>
+        </div>
+        <div className="receipt-title">
+          <h1>Sale receipt</h1>
+          <p>{invoice.invoiceNumber} · {when(invoice.invoiceDate)}</p>
+        </div>
       </header>
       <p>Sale {invoice.saleNumber}<br />Customer: {invoice.customerName || 'Walk-in'}
         {invoice.customerAddress ? <><br />Address: {invoice.customerAddress}</> : null}
