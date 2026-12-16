@@ -54,7 +54,7 @@ export function QuotesPage() {
   if (printing) return (
     <section className="quote-document card" aria-label="Quotation">
       <header>
-        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Joel Automative and Car Parts" width="1536" height="1024" />
+        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Hollyridge Truck and Car Parts" width="1774" height="887" />
         <h1>Quotation</h1>
         <p>{printing.quoteNumber} · {when(printing.createdAt)}</p>
         <Badge value={printing.status} />

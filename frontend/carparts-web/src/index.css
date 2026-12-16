@@ -182,6 +182,7 @@ tr.clickable:hover { background: #223041; }
 }
 
 .company-logo { display: block; width: 8rem; max-width: 100%; height: auto; }
+.receipt .company-details { margin: 0 0 .5rem; font-size: .9rem; }
 .sidebar .company-logo, .login-card .company-logo { background: #fff; border-radius: .5rem; padding: .3rem; }
 .login-card .company-logo { width: 10rem; margin-bottom: 1rem; }
 .receipt .company-logo, .quote-document .company-logo { margin-bottom: .5rem; }

@@ -26,7 +26,7 @@ export function Layout() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Joel Automative and Car Parts" width="1536" height="1024" />
+        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Hollyridge Truck and Car Parts" width="1774" height="887" />
         <nav className="nav">
           {links.map(([to, label]) => (
             <NavLink key={to} to={to} end={to === '/'}>

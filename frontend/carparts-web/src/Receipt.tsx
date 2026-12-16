@@ -12,7 +12,8 @@ export function Receipt({ invoice, method, onClose, closeLabel }: {
   return (
     <section className="receipt card" aria-label="Sale receipt">
       <header>
-        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Joel Automative and Car Parts" width="1536" height="1024" />
+        <img className="company-logo" src="/joel-car-parts-logo.png" alt="Hollyridge Truck and Car Parts" width="1774" height="887" />
+        <p className="company-details">Reg: 2012/199182/07<br />Tax: 475 0313464</p>
         <h1>Sale receipt</h1>
         <p>{invoice.invoiceNumber} · {when(invoice.invoiceDate)}</p>
       </header>
